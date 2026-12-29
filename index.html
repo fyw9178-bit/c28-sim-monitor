@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>和值统计监控（模拟练习）</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    margin: 0;
+    padding: 16px;
+  }
+  .card {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat {
+    background: #0f172a;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .label { font-size: 12px; color: #94a3b8; }
+  .value { font-size: 18px; font-weight: bold; margin-top: 4px; }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    margin: 3px 0;
+    font-size: 12px;
+  }
+  .bar-label { width: 28px; text-align: right; margin-right: 6px; color: #94a3b8; }
+  .bar-track { flex: 1; background: #0f172a; height: 12px; border-radius: 6px; overflow: hidden; }
+  .bar-fill { background: #38bdf8; height: 100%; border-radius: 6px; }
+  .bar-val { width: 36px; text-align: right; color: #94a3b8; }
+  button {
+    background: #22c55e;
+    color: #052e16;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-weight: bold;
+    width: 100%;
+    font-size: 14px;
+  }
+  .note { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>加拿大28 模拟数据监控</h1>
+  <div class="grid">
+    <div class="stat">
+      <div class="label">总记录数</div>
+      <div class="value" id="total">-</div>
+    </div>
+    <div class="stat">
+      <div class="label">最新和值</div>
+      <div class="value" id="latest">-</div>
+    </div>
+    <div class="stat">
+      <div class="label">大 (14-27)</div>
+      <div class="value" id="big">-</div>
+    </div>
+    <div class="stat">
+      <div class="label">小 (0-13)</div>
+      <div class="value" id="small">-</div>
+    </div>
+  </div>
+  <p class="note" id="updated" style="margin-top:12px;">最后更新：加载中...</p>
+  <p class="note" id="error" style="color:#f87171;"></p>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <strong style="font-size:14px;">和值频数分布</strong>
+    <span style="font-size:12px;color:#94a3b8;">0 ~ 27</span>
+  </div>
+  <div id="bars"></div>
+</div>
+
+<div class="card">
+  <button onclick="loadData()">立即刷新数据</button>
+  <p class="note" style="margin-top:10px;">
+    本页面仅用于随机模拟与统计编程练习，数据为模拟生成，不构成任何投注建议。
+  </p>
+</div>
+
+<script>
+async function loadData() {
+  const errEl = document.getElementById("error");
+  errEl.textContent = "";
+  try {
+    const res = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("data.json 加载失败: " + res.status);
+    const records = await res.json();
+
+    const totalEl = document.getElementById("total");
+    const latestEl = document.getElementById("latest");
+    const bigEl = document.getElementById("big");
+    const smallEl = document.getElementById("small");
+    const updatedEl = document.getElementById("updated");
+
+    if (!Array.isArray(records) || records.length === 0) {
+      totalEl.textContent = "0";
+      latestEl.textContent = "-";
+      bigEl.textContent = "0.00%";
+      smallEl.textContent = "0.00%";
+      updatedEl.textContent = "暂无数据，等待定时任务运行...";
+      document.getElementById("bars").innerHTML = "";
+      return;
+    }
+
+    const counts = new Array(28).fill(0);
+    let big = 0, small = 0;
+
+    for (const r of records) {
+      if (typeof r.sum === "number" && r.sum >= 0 && r.sum <= 27) {
+        counts[r.sum]++;
+        if (r.sum >= 14) big++; else small++;
+      }
+    }
+
+    const n = records.length;
+    totalEl.textContent = n;
+    latestEl.textContent = records[records.length - 1].sum;
+    bigEl.textContent = (big / n * 100).toFixed(2) + "%";
+    smallEl.textContent = (small / n * 100).toFixed(2) + "%";
+    updatedEl.textContent = "最后更新： " + records[records.length - 1].time;
+
+    const maxCount = Math.max(...counts, 1);
+    const barsEl = document.getElementById("bars");
+    barsEl.innerHTML = "";
+    for (let s = 0; s <= 27; s++) {
+      const pct = counts[s] / maxCount * 100;
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = `
+        <div class="bar-label">${s}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        <div class="bar-val">${counts[s]}</div>
+      `;
+      barsEl.appendChild(row);
+    }
+  } catch (e) {
+    errEl.textContent = e.message;
+  }
+}
+
+loadData();
+// 每 30 秒自动刷新一次页面数据
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>

@@ -3,99 +3,143 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>和值统计监控（模拟练习）</title>
+<title>加拿大28 模拟统计与回测（合并版）</title>
 <style>
+  * { box-sizing: border-box; }
   body {
+    margin: 0; padding: 14px;
+    background: #0f172a; color: #e2e8f0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: #0f172a;
-    color: #e2e8f0;
-    margin: 0;
-    padding: 16px;
   }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 0; }
+  .sub { font-size: 11px; color: #94a3b8; margin: 0 0 12px; line-height: 1.4; }
   .card {
-    background: #1e293b;
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 16px;
+    background: #1e293b; border-radius: 12px;
+    padding: 14px; margin-bottom: 12px;
   }
-  h1 { font-size: 18px; margin: 0 0 12px; }
+  .card-head {
+    display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; margin-bottom: 10px;
+  }
+  .muted { font-size: 11px; color: #94a3b8; }
   .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
   .stat {
-    background: #0f172a;
-    border-radius: 8px;
-    padding: 10px;
+    background: #0f172a; border-radius: 8px; padding: 9px;
   }
-  .label { font-size: 12px; color: #94a3b8; }
-  .value { font-size: 18px; font-weight: bold; margin-top: 4px; }
+  .label { font-size: 11px; color: #94a3b8; }
+  .value { font-size: 17px; font-weight: 700; margin-top: 3px; }
   .bar-row {
-    display: flex;
-    align-items: center;
-    margin: 3px 0;
-    font-size: 12px;
+    display: flex; align-items: center; gap: 5px;
+    margin: 2px 0; font-size: 11px;
   }
-  .bar-label { width: 28px; text-align: right; margin-right: 6px; color: #94a3b8; }
-  .bar-track { flex: 1; background: #0f172a; height: 12px; border-radius: 6px; overflow: hidden; }
-  .bar-fill { background: #38bdf8; height: 100%; border-radius: 6px; }
-  .bar-val { width: 36px; text-align: right; color: #94a3b8; }
+  .bar-label { width: 20px; text-align: right; color: #94a3b8; }
+  .bar-track {
+    flex: 1; background: #0f172a; height: 10px;
+    border-radius: 5px; overflow: hidden;
+  }
+  .bar-fill { background: #38bdf8; height: 100%; border-radius: 5px; }
+  .bar-val { width: 96px; text-align: right; color: #94a3b8; }
+  .bar-val small { color: #64748b; }
   button {
-    background: #22c55e;
-    color: #052e16;
-    border: none;
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-weight: bold;
-    width: 100%;
-    font-size: 14px;
+    background: #22c55e; color: #052e16; border: 0;
+    border-radius: 8px; padding: 9px 12px;
+    font-weight: 700; font-size: 13px; width: 100%;
   }
-  .note { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+  button.small-btn { width: auto; padding: 6px 10px; font-size: 12px; }
+  .note { font-size: 11px; color: #94a3b8; line-height: 1.5; margin: 8px 0 0; }
+  .err { color: #f87171; font-size: 11px; margin: 6px 0 0; }
+  .mc-block {
+    background: #0f172a; border-radius: 8px;
+    padding: 10px; margin-top: 8px;
+  }
+  .mc-title { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .mc-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .mc-item { font-size: 11px; color: #94a3b8; }
+  .mc-item b { display: block; color: #e2e8f0; font-size: 13px; margin-top: 2px; }
 </style>
 </head>
 <body>
 
+<h1>加拿大28 模拟统计与回测（合并版）</h1>
+<p class="sub">仅用于随机模拟、概率与风险编程练习；不预测开奖、不构成投注建议。</p>
+
 <div class="card">
-  <h1>加拿大28 模拟数据监控</h1>
-  <div class="grid">
-    <div class="stat">
-      <div class="label">总记录数</div>
-      <div class="value" id="total">-</div>
-    </div>
-    <div class="stat">
-      <div class="label">最新和值</div>
-      <div class="value" id="latest">-</div>
-    </div>
-    <div class="stat">
-      <div class="label">大 (14-27)</div>
-      <div class="value" id="big">-</div>
-    </div>
-    <div class="stat">
-      <div class="label">小 (0-13)</div>
-      <div class="value" id="small">-</div>
-    </div>
+  <div class="card-head">
+    <h2>1. 实时模拟数据监控</h2>
+    <span class="muted" id="updated">加载中...</span>
   </div>
-  <p class="note" id="updated" style="margin-top:12px;">最后更新：加载中...</p>
-  <p class="note" id="error" style="color:#f87171;"></p>
+  <div class="grid">
+    <div class="stat"><div class="label">总记录数</div><div class="value" id="total">-</div></div>
+    <div class="stat"><div class="label">最新和值</div><div class="value" id="latest">-</div></div>
+    <div class="stat"><div class="label">大 (14-27)</div><div class="value" id="big">-</div></div>
+    <div class="stat"><div class="label">小 (0-13)</div><div class="value" id="small">-</div></div>
+  </div>
+  <p class="err" id="error"></p>
+  <button style="margin-top:10px;" onclick="loadData()">立即刷新数据</button>
 </div>
 
 <div class="card">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-    <strong style="font-size:14px;">和值频数分布</strong>
-    <span style="font-size:12px;color:#94a3b8;">0 ~ 27</span>
+  <div class="card-head">
+    <h2>2. 和值分布：观测 vs 理论</h2>
+    <span class="muted">0 ~ 27</span>
   </div>
   <div id="bars"></div>
+  <p class="note">蓝条为当前模拟数据观测频率，括号内为该和值的理论概率。</p>
 </div>
 
 <div class="card">
-  <button onclick="loadData()">立即刷新数据</button>
-  <p class="note" style="margin-top:10px;">
-    本页面仅用于随机模拟与统计编程练习，数据为模拟生成，不构成任何投注建议。
-  </p>
+  <div class="card-head"><h2>3. 理论概率与赔率期望</h2></div>
+  <div class="grid">
+    <div class="stat"><div class="label">理论大/小</div><div class="value">各 50.00%</div></div>
+    <div class="stat"><div class="label">赔率 1.95 保本胜率</div><div class="value">51.28%</div></div>
+    <div class="stat"><div class="label">单注理论期望</div><div class="value">-0.025</div></div>
+    <div class="stat"><div class="label">结论</div><div class="value" style="font-size:14px;">长期负期望</div></div>
+  </div>
+  <p class="note">胜率超过一半仍可能亏损；重注只会加快破产速度。</p>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>4. 蒙特卡洛风险回测</h2>
+    <button class="small-btn" onclick="runMonteCarlo()">重新模拟</button>
+  </div>
+  <p class="note" id="mcStatus" style="margin-top:0;">准备计算...</p>
+  <div id="mcResults"></div>
 </div>
 
 <script>
+const PAYOUT = 1.95;
+
+// 穷举三个 0~9 数字，共 1000 种组合，算理论分布
+const THEORY_COUNTS = (() => {
+  const c = new Array(28).fill(0);
+  for (let a = 0; a < 10; a++) {
+    for (let b = 0; b < 10; b++) {
+      for (let d = 0; d < 10; d++) {
+        c[a + b + d]++;
+      }
+    }
+  }
+  return c;
+})();
+
+function randSum() {
+  return Math.floor(Math.random() * 10)
+       + Math.floor(Math.random() * 10)
+       + Math.floor(Math.random() * 10);
+}
+
+function median(arr) {
+  const a = [...arr].sort((x, y) => x - y);
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
 async function loadData() {
   const errEl = document.getElementById("error");
   errEl.textContent = "";
@@ -115,14 +159,13 @@ async function loadData() {
       latestEl.textContent = "-";
       bigEl.textContent = "0.00%";
       smallEl.textContent = "0.00%";
-      updatedEl.textContent = "暂无数据，等待定时任务运行...";
+      updatedEl.textContent = "暂无数据";
       document.getElementById("bars").innerHTML = "";
       return;
     }
 
     const counts = new Array(28).fill(0);
     let big = 0, small = 0;
-
     for (const r of records) {
       if (typeof r.sum === "number" && r.sum >= 0 && r.sum <= 27) {
         counts[r.sum]++;
@@ -135,29 +178,125 @@ async function loadData() {
     latestEl.textContent = records[records.length - 1].sum;
     bigEl.textContent = (big / n * 100).toFixed(2) + "%";
     smallEl.textContent = (small / n * 100).toFixed(2) + "%";
-    updatedEl.textContent = "最后更新： " + records[records.length - 1].time;
 
-    const maxCount = Math.max(...counts, 1);
-    const barsEl = document.getElementById("bars");
-    barsEl.innerHTML = "";
-    for (let s = 0; s <= 27; s++) {
-      const pct = counts[s] / maxCount * 100;
-      const row = document.createElement("div");
-      row.className = "bar-row";
-      row.innerHTML = `
-        <div class="bar-label">${s}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-        <div class="bar-val">${counts[s]}</div>
-      `;
-      barsEl.appendChild(row);
-    }
+    const dt = new Date(records[records.length - 1].time);
+    updatedEl.textContent = isNaN(dt)
+      ? "最后更新: " + records[records.length - 1].time
+      : "最后更新: " + dt.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" });
+
+    renderBars(counts, n);
   } catch (e) {
     errEl.textContent = e.message;
   }
 }
 
+function renderBars(counts, n) {
+  const barsEl = document.getElementById("bars");
+  barsEl.innerHTML = "";
+  const maxObsPct = Math.max(...counts.map(c => c / n * 100), 0);
+  const scaleMax = Math.max(maxObsPct, 7.5);
+
+  for (let s = 0; s <= 27; s++) {
+    const obsPct = counts[s] / n * 100;
+    const theoryPct = THEORY_COUNTS[s] / 1000 * 100;
+    const width = scaleMax > 0 ? (obsPct / scaleMax * 100) : 0;
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    row.innerHTML = `
+      <div class="bar-label">${s}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div>
+      <div class="bar-val">${obsPct.toFixed(1)}% <small>(${theoryPct.toFixed(1)}%)</small></div>
+    `;
+    barsEl.appendChild(row);
+  }
+}
+
+function simulateGroup(paths, rounds, initial, stake, payout) {
+  const finals = [];
+  const mdds = [];
+  let bankrupt = 0, profitable = 0, wins = 0, played = 0;
+
+  for (let p = 0; p < paths; p++) {
+    let equity = initial;
+    let peak = initial;
+    let maxDD = 0;
+    let bk = false;
+
+    for (let r = 0; r < rounds; r++) {
+      if (equity < stake) { bk = true; break; }
+      const s = randSum();
+      if (s >= 14) {
+        equity += stake * (payout - 1);
+        wins++;
+      } else {
+        equity -= stake;
+      }
+      played++;
+
+      if (equity > peak) peak = equity;
+      if (peak > 0) {
+        const dd = (peak - equity) / peak;
+        if (dd > maxDD) maxDD = dd;
+      }
+      if (equity <= 0) { bk = true; break; }
+    }
+
+    finals.push(equity);
+    mdds.push(maxDD);
+    if (bk) bankrupt++;
+    if (equity > initial) profitable++;
+  }
+
+  const sum = arr => arr.reduce((a, b) => a + b, 0);
+  return {
+    avgFinal: sum(finals) / paths,
+    medianFinal: median(finals),
+    profitableRate: profitable / paths,
+    bankruptRate: bankrupt / paths,
+    avgMdd: sum(mdds) / paths,
+    worstMdd: Math.max(...mdds),
+    avgWinRate: played ? wins / played : 0
+  };
+}
+
+function renderMcBlock(title, res) {
+  const pct = v => (v * 100).toFixed(2) + "%";
+  return `
+    <div class="mc-block">
+      <div class="mc-title">${title}</div>
+      <div class="mc-grid">
+        <div class="mc-item">平均最终资金<b>${res.avgFinal.toFixed(2)}</b></div>
+        <div class="mc-item">最终资金中位数<b>${res.medianFinal.toFixed(2)}</b></div>
+        <div class="mc-item">赚钱路径占比<b>${pct(res.profitableRate)}</b></div>
+        <div class="mc-item">破产路径占比<b>${pct(res.bankruptRate)}</b></div>
+        <div class="mc-item">平均最大回撤<b>${pct(res.avgMdd)}</b></div>
+        <div class="mc-item">最差最大回撤<b>${pct(res.worstMdd)}</b></div>
+        <div class="mc-item">平均胜率<b>${pct(res.avgWinRate)}</b></div>
+      </div>
+    </div>
+  `;
+}
+
+function runMonteCarlo() {
+  const status = document.getElementById("mcStatus");
+  const box = document.getElementById("mcResults");
+  status.textContent = "计算中...";
+  box.innerHTML = "";
+
+  setTimeout(() => {
+    const low = simulateGroup(200, 1000, 1000, 1, PAYOUT);
+    const high = simulateGroup(200, 1000, 100, 10, PAYOUT);
+
+    box.innerHTML =
+      renderMcBlock("低风险：本金1000 / 每注1 / 1000期 / 200条路径", low) +
+      renderMcBlock("高风险：本金100 / 每注10 / 1000期 / 200条路径", high);
+
+    status.textContent = "模拟完成（每次重新点击结果会随机波动）";
+  }, 30);
+}
+
 loadData();
-// 每 30 秒自动刷新一次页面数据
+setTimeout(runMonteCarlo, 100);
 setInterval(loadData, 30000);
 </script>
 </body>

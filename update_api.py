@@ -5,168 +5,155 @@ import time
 import requests
 from datetime import datetime, timezone
 
-API_URL = os.environ.get("API_URL", "https://example.com/public/latest.json")
+URLS = ["https://28jg.net/", "http://28jg.net/"]
 DATA_FILE = "data_live.json"
 MAX_RECORDS = 5000
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; C28StatsBot/1.0)"}
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "zh-CN,zh;q=0.9",
+}
 
 
-def fetch_json(url, retries=3):
-    last_err = None
-    for i in range(retries):
+def fetch_html():
+    last = None
+    for url in URLS:
         try:
-            r = requests.get(url, headers=HEADERS, timeout=15)
+            r = requests.get(url, headers=HEADERS, timeout=20)
             r.raise_for_status()
-            return r.json()
+            r.encoding = r.apparent_encoding or "utf-8"
+            print("抓取成功:", r.url, "状态:", r.status_code, "长度:", len(r.text))
+            return r.text
         except Exception as e:
-            last_err = e
-            time.sleep(2 * (i + 1))
-    raise RuntimeError(f"请求 API 失败: {last_err}")
+            last = e
+            print("抓取失败:", url, e)
+            time.sleep(1)
+    raise RuntimeError(f"全部抓取失败: {last}")
 
 
-def pick_first(d, keys):
-    for k in keys:
-        if k in d and d[k] not in (None, ""):
-            return d[k]
-    return None
+def clean_text(s):
+    s = re.sub(r"<script.*?</script>", " ", s, flags=re.S | re.I)
+    s = re.sub(r"<style.*?</style>", " ", s, flags=re.S | re.I)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = re.sub(r"&nbsp;|&#160;", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
 
 
-def parse_numbers_sum(value):
-    if value is None:
-        return None
-    if isinstance(value, (int, float)):
-        v = int(value)
-        return v if 0 <= v <= 27 else None
-    if isinstance(value, list):
-        nums = []
-        for x in value:
-            try:
-                nums.append(int(x))
-            except Exception:
-                pass
-        if len(nums) == 3 and all(0 <= x <= 9 for x in nums):
-            return sum(nums)
-        if len(nums) == 1 and 0 <= nums[0] <= 27:
-            return nums[0]
-        return None
-    if isinstance(value, str):
-        s = value.strip()
-        # 直接和值字符串
-        if s.isdigit():
+def parse_draws(html):
+    text_all = clean_text(html)
+    mnext = re.search(r"下一期[:：]?\s*(\d{5,9})", text_all)
+    next_issue = int(mnext.group(1)) if mnext else None
+
+    records = []
+
+    def add(issue, s):
+        try:
+            issue_s = str(issue)
+            if next_issue and int(issue_s) >= next_issue:
+                return
             v = int(s)
             if 0 <= v <= 27:
-                return v
-        # 形如 "3+8+2" / "3,8,2" / "3 8 2"
-        parts = [p for p in re.split(r"[+\-,\s|/]+", s) if p != ""]
-        if len(parts) == 3:
-            try:
-                nums = [int(p) for p in parts]
-                if all(0 <= x <= 9 for x in nums):
-                    return sum(nums)
-            except Exception:
-                return None
-    return None
+                records.append({"issue": issue_s, "sum": v})
+        except Exception:
+            pass
 
+    # 表格行解析
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, flags=re.S | re.I):
+        t = clean_text(tr)
+        if not t or re.search(r"下一期|倒计时|距开奖|投注|群聊|充值|提现", t):
+            continue
+        mi = re.search(r"\b(\d{5,10})\b", t)
+        if not mi:
+            continue
+        issue = mi.group(1)
 
-def parse_item(item):
-    if not isinstance(item, dict):
-        return None
+        mf = re.search(r"(\d)\s*\+\s*(\d)\s*\+\s*(\d)\s*=\s*(\d{1,2})", t)
+        if mf:
+            a, b, c, s = map(int, mf.groups())
+            if a <= 9 and b <= 9 and c <= 9 and a + b + c == s:
+                add(issue, s)
+            continue
 
-    issue = pick_first(item, ["issue", "expect", "period", "qihao", "id", "no", "number"])
-    sum_val = pick_first(item, ["sum", "he", "total", "hezhi", "value"])
+        tds = [clean_text(td) for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, flags=re.S | re.I)]
+        sums = []
+        for td in tds:
+            if re.fullmatch(r"\d{1,2}", td):
+                v = int(td)
+                if 0 <= v <= 27:
+                    sums.append(v)
+        if sums and not re.search(r"\d{1,2}\s*:\s*\d{1,2}", t):
+            add(issue, sums[0])
 
-    if sum_val is None:
-        code_val = pick_first(item, ["nums", "numbers", "code", "openCode", "open_code", "result"])
-        sum_val = parse_numbers_sum(code_val)
-    else:
-        sum_val = parse_numbers_sum(sum_val)
+    # 页面文本结果区解析
+    for m in re.finditer(r"第\s*(\d{5,9})\s*期.{0,160}?(\d)\s*\+\s*(\d)\s*\+\s*(\d)\s*=\s*(\d{1,2})", text_all):
+        issue = m.group(1)
+        a, b, c, s = map(int, m.group(2, 3, 4, 5))
+        if a <= 9 and b <= 9 and c <= 9 and a + b + c == s:
+            add(issue, s)
 
-    if sum_val is None or not (0 <= int(sum_val) <= 27):
-        return None
-
-    ts = pick_first(item, ["time", "openTime", "opentime", "timestamp", "created_at"])
-    if ts is None:
-        ts = datetime.now(timezone.utc).isoformat()
-
-    return {
-        "issue": str(issue) if issue is not None else "",
-        "sum": int(sum_val),
-        "time": str(ts),
-        "source": "api"
-    }
-
-
-def extract_records(payload):
-    if isinstance(payload, list):
-        items = payload
-    elif isinstance(payload, dict):
-        items = None
-        for k in ["data", "result", "list", "items", "records", "rows"]:
-            if isinstance(payload.get(k), list):
-                items = payload[k]
-                break
-            if isinstance(payload.get(k), dict):
-                nested = payload[k]
-                for k2 in ["list", "items", "records", "rows", "data"]:
-                    if isinstance(nested.get(k2), list):
-                        items = nested[k2]
-                        break
-            if items is not None:
-                break
-        if items is None:
-            items = [payload]
-    else:
-        return []
-
-    out = []
-    for it in items:
-        rec = parse_item(it)
-        if rec:
-            out.append(rec)
-    return out
-
-
-def load_old():
-    if not os.path.exists(DATA_FILE):
-        return []
-    try:
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
-            arr = json.load(f)
-        return arr if isinstance(arr, list) else []
-    except Exception:
-        return []
-
-
-def save_data(records):
-    records.sort(key=lambda r: (str(r.get("issue", "")), str(r.get("time", ""))))
-    records = records[-MAX_RECORDS:]
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(records, f, ensure_ascii=False, indent=2)
+    dedup = {}
+    for r in records:
+        dedup[r["issue"]] = r
+    return list(dedup.values())
 
 
 def main():
-    payload = fetch_json(API_URL)
-    new_records = extract_records(payload)
+    html = fetch_html()
+    new_records = parse_draws(html)
+
     if not new_records:
-        print("API 返回中没有识别到有效记录，保持原数据不变。")
-        print(json.dumps(payload, ensure_ascii=False)[:500])
-        return
+        print("未解析到开奖行，可能被反爬或页面是 JS 渲染。")
+        print("页面片段:", clean_text(html)[:600])
+        raise SystemExit(1)
 
-    old = load_old()
+    old = []
+    if os.path.exists(DATA_FILE):
+        try:
+            old = json.load(open(DATA_FILE, "r", encoding="utf-8"))
+            if not isinstance(old, list):
+                old = []
+        except Exception:
+            old = []
+
+    now = datetime.now(timezone.utc).isoformat()
     merged = {}
-    for r in old + new_records:
-        if not isinstance(r, dict):
-            continue
-        if "sum" not in r:
-            continue
-        key = str(r.get("issue") or f"{r.get('time')}_{r.get('sum')}")
-        merged[key] = r
 
-    records = list(merged.values())
-    save_data(records)
+    for r in old:
+        if isinstance(r, dict) and r.get("issue") is not None:
+            try:
+                v = int(r.get("sum"))
+                if 0 <= v <= 27:
+                    merged[str(r["issue"])] = {
+                        "issue": str(r["issue"]),
+                        "sum": v,
+                        "time": r.get("time", now),
+                    }
+            except Exception:
+                pass
 
-    print(f"识别新增/更新 {len(new_records)} 条，总记录 {len(records)} 条")
-    print("最新记录:", records[-1] if records else None)
+    for r in new_records:
+        issue = str(r["issue"])
+        prev = merged.get(issue)
+        merged[issue] = {
+            "issue": issue,
+            "sum": int(r["sum"]),
+            "time": prev["time"] if prev and prev.get("time") else now,
+        }
+
+    def sort_key(x):
+        try:
+            return int(x["issue"])
+        except Exception:
+            return 0
+
+    out = sorted(merged.values(), key=sort_key)[-MAX_RECORDS:]
+
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+
+    print(f"解析到 {len(new_records)} 条，总 {len(out)} 条")
+    print("最新:", out[-1] if out else None)
 
 
 if __name__ == "__main__":

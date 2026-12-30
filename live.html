@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>加拿大28 实时统计与演示</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:12px;background:#0f172a;color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  h1{font-size:17px;margin:0 0 4px}
+  h2{font-size:14px;margin:0 0 8px}
+  .sub{font-size:11px;color:#94a3b8;line-height:1.5;margin:0 0 10px}
+  .card{background:#1e293b;border-radius:12px;padding:12px;margin-bottom:10px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#0f172a;border-radius:8px;padding:8px}
+  .label{font-size:11px;color:#94a3b8}
+  .value{font-size:16px;font-weight:700;margin-top:2px}
+  .big{font-size:19px;font-weight:800;color:#38bdf8}
+  input{width:100%;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px;font-size:14px}
+  button{background:#22c55e;color:#052e16;border:0;border-radius:8px;padding:10px;font-weight:700;font-size:13px;width:100%;margin-top:8px}
+  button.secondary{background:#334155;color:#e2e8f0}
+  button.danger{background:#7f1d1d;color:#fecaca}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:6px 4px;border-bottom:1px solid #334155;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  .hot{color:#4ade80;font-weight:700}
+  .cold{color:#f87171;font-weight:700}
+  .note{font-size:11px;color:#94a3b8;line-height:1.5;margin-top:8px}
+  .warn{background:#3b1d1d;border:1px solid #7f1d1d;color:#fecaca;border-radius:8px;padding:9px;font-size:12px;line-height:1.5}
+  .pick{background:#0f172a;border-radius:8px;padding:10px;margin-top:8px;font-size:13px}
+  .scroll{max-height:260px;overflow:auto}
+</style>
+</head>
+<body>
+
+<h1>加拿大28 统计与实时演示</h1>
+<p class="sub">开奖后手动输入最新和值，页面立刻更新全部数字。仅作统计与编程练习，不抓取外部平台、不自动下注、不保证预测。</p>
+
+<div class="card">
+  <h2>1. 录入最新一期（实时更新）</h2>
+  <div class="grid">
+    <div>
+      <div class="label">期号（可选）</div>
+      <input id="issueInput" placeholder="如 24912">
+    </div>
+    <div>
+      <div class="label">和值 0~27 *</div>
+      <input id="sumInput" type="number" min="0" max="27" placeholder="如 18">
+    </div>
+  </div>
+  <button onclick="appendRecord()">追加最新一期并更新</button>
+  <button class="secondary" onclick="undoLast()">撤销上一期</button>
+  <button class="danger" onclick="resetData()">恢复内置100期</button>
+  <p class="note" id="saveTip">数据保存在本机浏览器 localStorage，刷新不丢。</p>
+</div>
+
+<div class="card">
+  <h2>2. 最新数字</h2>
+  <div class="grid">
+    <div class="stat"><div class="label">最新和值</div><div class="value" id="latestSum">-</div></div>
+    <div class="stat"><div class="label">形态</div><div class="value" id="latestForm">-</div></div>
+    <div class="stat"><div class="label">大 / 小</div><div class="value" id="bigSmall">-</div></div>
+    <div class="stat"><div class="label">单 / 双</div><div class="value" id="oddEven">-</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3. 四组合统计与遗漏</h2>
+  <table>
+    <thead><tr><th>组合</th><th>次数</th><th>样本%</th><th>理论%</th><th>当前遗漏</th><th>最大遗漏</th></tr></thead>
+    <tbody id="comboBody"></tbody>
+  </table>
+  <p class="note">理论概率：小单/大双各 26.9%，小双/大单各 23.1%。遗漏只反映历史，不代表下一期必出。</p>
+</div>
+
+<div class="card">
+  <h2>4. 最近7期公式（演示）</h2>
+  <div class="grid">
+    <div class="stat"><div class="label">7期和值合计</div><div class="value" id="sum7">-</div></div>
+    <div class="stat"><div class="label">×0.2 四舍五入</div><div class="value" id="formulaVal">-</div></div>
+    <div class="stat"><div class="label">原判组合</div><div class="value" id="formulaCombo">-</div></div>
+    <div class="stat"><div class="label">反组</div><div class="value" id="reverseCombo">-</div></div>
+  </div>
+  <p class="note" id="last7List">最近7期和值：-</p>
+</div>
+
+<div class="card">
+  <h2>5. 实时演示倾向</h2>
+  <div class="grid">
+    <div class="stat"><div class="label">样本最热两组合</div><div class="value" id="hotTwo">-</div></div>
+    <div class="stat"><div class="label">当前最大遗漏</div><div class="value" id="maxMiss">-</div></div>
+  </div>
+  <div class="pick">
+    演示参考两个组合：<span class="big" id="demoPick">-</span>
+  </div>
+  <div class="warn" style="margin-top:10px;">
+    这只是“7期公式 + 热组合 + 遗漏”的统计演示，不是确定预测。每期独立随机，平台赔率/抽水/改数据风险高，请勿重注。
+  </div>
+</div>
+
+<div class="card">
+  <h2>6. 最近 20 期记录</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>期号</th><th>和值</th><th>形态</th></tr></thead>
+      <tbody id="recentBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const KEY = "c28_history_100_v1";
+
+const DEFAULT_RAW = [
+[24811,7],[24812,16],[24813,9],[24814,22],[24815,8],[24816,10],[24817,11],[24818,21],[24819,15],[24820,14],[24821,12],[24822,20],
+[24823,18],[24824,22],[24825,12],[24826,9],[24827,12],[24828,14],[24829,13],[24830,13],[24831,12],[24832,9],[24833,8],[24834,13],
+[24835,8],[24836,15],[24837,15],[24838,18],[24839,10],[24840,13],[24841,22],[24842,13],[24843,10],[24844,20],[24845,25],[24846,11],
+[24847,14],[24848,21],[24849,14],[24850,16],[24851,18],[24852,15],[24853,13],[24854,16],[24855,17],[24856,16],[24857,16],[24858,17],
+[24859,11],[24860,6],[24861,7],[24862,7],[24863,13],[24864,12],[24865,18],[24866,4],[24867,10],[24868,13],[24869,12],[24870,10],
+[24871,14],
+[24873,18],[24874,15],[24875,7],[24876,7],[24877,8],[24878,20],[24879,20],[24880,15],[24881,7],[24882,16],[24883,20],[24884,9],
+[24885,18],[24886,11],[24887,20],[24888,18],[24889,6],[24890,13],[24891,11],[24892,13],[24893,13],[24894,18],[24895,14],[24896,18],
+[24897,12],[24898,12],[24899,11],[24900,5],[24901,7],[24902,9],[24903,18],[24904,7],[24905,15],[24906,18],[24907,17],[24908,11],
+[24909,10],[24910,3],[24911,17]
+];
+
+const THEORY = {"大单":23.1,"大双":26.9,"小单":26.9,"小双":23.1};
+
+function classify(s){
+  const big=s>=14, odd=s%2===1;
+  if(big&&odd)return "大单";
+  if(big&&!odd)return "大双";
+  if(!big&&odd)return "小单";
+  return "小双";
+}
+
+function loadRecords(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){
+      const arr=JSON.parse(raw);
+      if(Array.isArray(arr)&&arr.length) return arr;
+    }
+  }catch(e){}
+  return DEFAULT_RAW.map(([id,sum])=>({id,sum}));
+}
+
+function saveRecords(arr){
+  localStorage.setItem(KEY, JSON.stringify(arr));
+}
+
+let records = loadRecords();
+
+function appendRecord(){
+  const sumVal = parseInt(document.getElementById("sumInput").value,10);
+  if(!Number.isFinite(sumVal)||sumVal<0||sumVal>27){
+    alert("请输入0~27的和值");
+    return;
+  }
+  let issue = document.getElementById("issueInput").value.trim();
+  if(!issue){
+    const last=records[records.length-1];
+    issue = last&&last.id ? String(Number(last.id)+1) : String(Date.now());
+  }
+  records.push({id:issue,sum:sumVal});
+  saveRecords(records);
+  document.getElementById("sumInput").value="";
+  document.getElementById("issueInput").value="";
+  render();
+}
+
+function undoLast(){
+  if(!records.length)return;
+  records.pop();
+  saveRecords(records);
+  render();
+}
+
+function resetData(){
+  if(!confirm("恢复内置100期？追加记录会清空。"))return;
+  records = DEFAULT_RAW.map(([id,sum])=>({id,sum}));
+  saveRecords(records);
+  render();
+}
+
+function render(){
+  const n=records.length;
+  const latest=records[n-1];
+
+  document.getElementById("latestSum").textContent=latest.sum;
+  document.getElementById("latestForm").textContent=classify(latest.sum);
+
+  let big=0,small=0,odd=0,even=0;
+  const count={"大单":0,"大双":0,"小单":0,"小双":0};
+
+  records.forEach(r=>{
+    r.sum>=14?big++:small++;
+    r.sum%2?odd++:even++;
+    count[classify(r.sum)]++;
+  });
+
+  document.getElementById("bigSmall").textContent=big+" / "+small;
+  document.getElementById("oddEven").textContent=odd+" / "+even;
+
+  const body=document.getElementById("comboBody");
+  body.innerHTML="";
+  for(const k of ["大单","大双","小单","小双"]){
+    let miss=0,maxMiss=0;
+    for(const r of records){
+      if(classify(r.sum)===k){
+        if(miss>maxMiss)maxMiss=miss;
+        miss=0;
+      }else{
+        miss++;
+      }
+    }
+    if(miss>maxMiss)maxMiss=miss;
+    const pct=n?count[k]/n*100:0;
+    const cls=pct>=26.9?"hot":(pct<=20?"cold":"");
+    body.innerHTML += "<tr>"+
+      "<td>"+k+"</td>"+
+      "<td>"+count[k]+"</td>"+
+      "<td class='"+cls+"'>"+pct.toFixed(1)+"%</td>"+
+      "<td>"+THEORY[k]+"%</td>"+
+      "<td>"+miss+" 期</td>"+
+      "<td>"+maxMiss+" 期</td>"+
+      "</tr>";
+  }
+
+  const last7=records.slice(-7);
+  const sum7=last7.reduce((a,b)=>a+b.sum,0);
+  const fv=Math.round(sum7*0.2);
+  const fcombo=classify(fv);
+  let reverse="";
+  if(fcombo==="大单") reverse="大双 + 小单";
+  else if(fcombo==="大双") reverse="大单 + 小双";
+  else if(fcombo==="小单") reverse="大单 + 小双";
+  else reverse="大双 + 小单";
+
+  document.getElementById("sum7").textContent=sum7;
+  document.getElementById("formulaVal").textContent=fv;
+  document.getElementById("formulaCombo").textContent=fcombo;
+  document.getElementById("reverseCombo").textContent=reverse;
+  document.getElementById("last7List").textContent="最近7期和值："+last7.map(r=>r.sum).join(" / ");
+
+  const sorted=Object.entries(count).sort((a,b)=>b[1]-a[1]);
+  const hotTwo=sorted.slice(0,2).map(x=>x[0]);
+
+  let maxMissKey="",maxMissVal=-1;
+  for(const k of ["大单","大双","小单","小双"]){
+    let miss=0;
+    for(const r of records){
+      if(classify(r.sum)===k)miss=0; else miss++;
+    }
+    if(miss>maxMissVal){
+      maxMissVal=miss;
+      maxMissKey=k;
+    }
+  }
+
+  document.getElementById("hotTwo").textContent=hotTwo.join(" + ");
+  document.getElementById("maxMiss").textContent=maxMissKey+"（"+maxMissVal+"期）";
+
+  let demo;
+  const hotSet=new Set(hotTwo);
+  if(hotSet.has(fcombo)) demo=hotTwo;
+  else demo=[fcombo,maxMissKey];
+  document.getElementById("demoPick").textContent=demo.join(" + ");
+
+  const recentBody=document.getElementById("recentBody");
+  recentBody.innerHTML="";
+  records.slice(-20).reverse().forEach(r=>{
+    recentBody.innerHTML += "<tr><td>"+(r.id||"-")+"</td><td>"+r.sum+"</td><td>"+classify(r.sum)+"</td></tr>";
+  });
+
+  document.getElementById("saveTip").textContent="已保存 "+records.length+" 期（本机浏览器存储）";
+}
+
+render();
+</script>
+</body>
+</html>
